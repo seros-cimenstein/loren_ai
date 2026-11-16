@@ -1,0 +1,129 @@
+/* The browser app's page: DevDeck+'s dark palette under the same variable names (DEVDECK/web/src/app.css :root)
+   so the shared canvas stylesheet works unchanged, plus the chat view, welcome page and file viewer. */
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #1f2630;
+  --surface3: #2a323d;
+  --border: #2d3540;
+  --fg: #e6edf3;
+  --muted: #8b949e;
+  --accent: #58a6ff;
+  --success: #3fb950;
+  --warning: #d29922;
+  --error: #f85149;
+  --c1: #58a6ff;
+  --c2: #3fb950;
+  --c3: #d29922;
+  --c4: #f85149;
+  --c5: #bc8cff;
+  --c6: #39c5cf;
+  --user: #1d3557;
+  --mono: "JetBrains Mono", ui-monospace, "Roboto Mono", monospace;
+  --sans: system-ui, -apple-system, "Roboto", "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --top-h: 56px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); overflow: hidden; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .45; cursor: default; }
+input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: none; }
+[hidden] { display: none !important; }
+pre, code { font-family: var(--mono); font-variant-ligatures: none; }
+.muted { color: var(--muted); }
+
+/* ---- the conversation the host lends to the canvas's chat drawer */
+.ch-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ch-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 4px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
+.ch-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 18px 8px; }
+
+.ch-msg { max-width: 100%; border-radius: 12px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ch-user { align-self: flex-end; max-width: 88%; background: var(--user); padding: 8px 12px; white-space: pre-wrap; }
+.ch-assistant { align-self: stretch; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; }
+.ch-assistant > :first-child { margin-top: 0; }
+.ch-assistant > :last-child { margin-bottom: 0; }
+.ch-assistant p { margin: 0 0 8px; }
+.ch-assistant ul, .ch-assistant ol { margin: 0 0 8px; padding-left: 22px; }
+.ch-assistant li { margin: 2px 0; }
+.ch-assistant h1, .ch-assistant h2, .ch-assistant h3, .ch-assistant h4 { margin: 12px 0 6px; line-height: 1.3; font-size: 15px; }
+.ch-assistant h1 { font-size: 17px; }
+.ch-assistant h2 { font-size: 16px; }
+.ch-assistant a { color: var(--accent); text-decoration: none; }
+.ch-assistant a:active { text-decoration: underline; }
+.ch-assistant code { background: var(--surface3); border-radius: 5px; padding: 1px 5px; font-size: 12.5px; }
+.ch-assistant blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--border); color: var(--muted); }
+.ch-assistant hr { border: 0; border-top: 1px solid var(--border); margin: 10px 0; }
+.ch-assistant table { border-collapse: collapse; margin: 0 0 8px; font-size: 13px; display: block; overflow-x: auto; }
+.ch-assistant th, .ch-assistant td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.ch-assistant th { background: var(--surface2); }
+.ch-code { margin: 0 0 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; overflow-x: auto; }
+.ch-code code { background: none; padding: 0; font-size: 12.5px; line-height: 1.5; white-space: pre; }
+
+/* highlight.js tokens, GitHub-dark palette */
+.hljs-comment, .hljs-quote { color: #8b949e; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: #ff7b72; }
+.hljs-string, .hljs-attr, .hljs-template-tag, .hljs-regexp { color: #a5d6ff; }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: #79c0ff; }
+.hljs-title, .hljs-section, .hljs-function .hljs-title { color: #d2a8ff; }
+.hljs-built_in, .hljs-type, .hljs-class .hljs-title { color: #ffa657; }
+.hljs-variable, .hljs-params, .hljs-name { color: #e6edf3; }
+.hljs-meta { color: #ffa657; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+.ch-tool { align-self: stretch; font: 12px/1.45 var(--mono); color: var(--muted); border-left: 2px solid var(--border); padding: 2px 0 2px 9px; overflow-wrap: anywhere; }
+.ch-tool b { color: var(--fg); font-weight: 600; }
+.ch-tool.end { border-color: var(--success); }
+.ch-tool.error { border-color: var(--error); color: var(--error); }
+.ch-notice { align-self: stretch; font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: var(--surface2); color: var(--muted); }
+.ch-notice.warning { color: var(--warning); }
+.ch-notice.error { color: var(--error); }
+
+.ch-ask { align-self: stretch; background: var(--surface2); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ch-ask.done { border-color: var(--border); opacity: .6; }
+.ch-ask.news { border-color: var(--warning); }
+.ch-ask.news .ch-ask-title { color: var(--warning); }
+.ch-ask-title { font-size: 13px; font-weight: 600; color: var(--accent); }
+.ch-ask-text { font-size: 13.5px; white-space: pre-wrap; }
+.ch-q { display: flex; flex-direction: column; gap: 5px; }
+.ch-q-head { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ch-q-text { font-size: 13.5px; }
+.ch-q-desc { font-size: 12px; color: var(--muted); }
+.ch-ask-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-opt { border: 1px solid var(--border); background: var(--surface); border-radius: 9px; padding: 5px 10px; font-size: 13px; text-align: left; }
+.ch-opt.on { border-color: var(--accent); color: var(--accent); }
+.ch-ask input[type="text"], .ch-ask textarea { border: 1px solid var(--border); background: var(--surface); border-radius: 9px; padding: 6px 9px; font-size: 13px; width: 100%; }
+.ch-ask textarea { min-height: 64px; resize: vertical; }
+.ch-ask-go { background: var(--accent); color: #04121f; border-radius: 9px; padding: 6px 14px; font-size: 13px; font-weight: 600; }
+.ch-ask-cancel { border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; font-size: 13px; color: var(--muted); }
+.ch-said { font-size: 11.5px; color: var(--muted); }
+
+.ch-status { flex: none; display: flex; align-items: center; gap: 7px; padding: 4px 14px 6px; font-size: 12px; color: var(--muted); }
+.ch-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.ch-dot.on { background: var(--success); }
+.ch-dot.work { background: var(--warning); }
+.ch-dot.ask { background: var(--accent); }
+.ch-title { font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-state { white-space: nowrap; }
+
+.ch-composer { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 6px 12px 10px; border-top: 1px solid var(--border); }
+.ch-composer textarea { flex: 1 1 auto; min-height: 38px; max-height: 140px; resize: none; background: var(--surface2); border: 1px solid var(--border); border-radius: 11px; padding: 8px 11px; font-size: 14px; line-height: 1.4; }
+.ch-send { flex: none; height: 38px; padding: 0 15px; border-radius: 11px; background: var(--accent); color: #04121f; font-size: 14px; font-weight: 600; }
+
+/* ---- page with no `?space=`: ask for one */
+.welcome { margin: auto; width: min(440px, 90vw); display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.welcome h1 { margin: 0; font-size: 22px; }
+.welcome p { margin: 0; color: var(--muted); font-size: 14px; }
+.welcome input { border: 1px solid var(--border); background: var(--surface2); border-radius: 11px; padding: 10px 12px; font-size: 14px; }
+.welcome button { background: var(--accent); color: #04121f; border-radius: 11px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+.welcome .w-hint { font: 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.welcome .w-err { color: var(--error); font-size: 13px; }
+
+/* ---- a code-card file opened in a viewer sheet */
+.viewer-meta { font: 11.5px/1.5 var(--mono); color: var(--muted); margin-bottom: 8px; overflow-wrap: anywhere; }
+.viewer-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 var(--mono); background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; max-height: 62vh; overflow: auto; }
+.viewer-img { display: block; max-width: 100%; border-radius: 10px; margin: 0 auto; }

@@ -1,0 +1,357 @@
+space "Loren Space"
+root "~/projects/quality_of_life_setups/loren_ai"
+use software
+
+kind Store {
+  shape: store
+  color: c6
+  fields {
+    engine: text
+    path: text
+    about: md
+  }
+}
+kind Module {
+  shape: round
+  color: c2
+  fields {
+    path: text
+    about: md
+    status: enum(done, planned)
+  }
+}
+kind Service {
+  shape: box
+  color: c1
+  fields {
+    owner: text
+    lang: text
+    about: md
+    status: enum(done, planned)
+  }
+}
+
+node user: Actor "Kullanıcı" {
+  about: "Önce sahibi, sonra kendi kurulumlarıyla başkaları; tarayıcı veya telefon"
+}
+node omp: Actor "omp ajanı" { about: "Skill ile loren CLI üzerinden alanları okur/yazar" }
+node cli: Module "loren CLI" {
+  path: "bin/loren.ts"
+  about: "check, fmt, new, show, apply, tidy, mermaid, packs, study, guide"
+  status: done
+}
+node spacedoc: Module {
+  path: "src/spacedoc.ts"
+  about: "Ayrıştırıcı/yazıcı, paketler, denetimler, op, yerleşim, Mermaid"
+  status: done
+}
+node study: Module {
+  path: "src/study.ts"
+  about: "Çalışma modu: sis ve sınır, kapı, kontrol, geçit"
+  status: done
+}
+node skill: Module "loren-space skill" {
+  path: "skill/SKILL.md"
+  about: "omp için kullanım kuralları"
+  status: done
+}
+node install: Module "install.sh" {
+  path: "install.sh"
+  about: "bun install; loren, skill, eklenti symlink; ~/spaces"
+  status: done
+}
+node space_file: Store "NAME.space" { about: "Anlam: kind, node, link, frame (metin DSL)" }
+node layout_file: Store "NAME.space.layout" {
+  about: "JSON: konum, boyut, büküm, mürekkep, routing"
+}
+node plan_file: Store "NAME.plan" { about: "Gizli çalışma planı; telefon yüklemez" }
+node assets: Store "NAME.assets/" { about: "Resimler, çizim cevapları" }
+node devdeck_web: Service "DevDeck+ telefon tuvali" {
+  owner: "devdeck-plus"
+  lang: "ts"
+  about: "web/src/space.ts: ortak tuvali içe aktaran adaptör (SpaceHost daemon mesajlarıyla)"
+  status: done
+}
+node devdeck_daemon: Service "DevDeck+ daemon" {
+  owner: "devdeck-plus"
+  lang: "python"
+  about: "devdeck.py: space_get/put/layout/watch, oturum başına alan"
+  status: done
+}
+node canvas: Module "ortak tuval" {
+  path: "src/canvas/"
+  about: "Çizim + etkileşim; SpaceHost arayüzü; mountSpace"
+  status: done
+}
+node server: Service "loren serve" {
+  lang: "ts"
+  about: "Bun HTTP+WS; dosya izleme, rev kontrollü yazma, omp köprüsü"
+  status: done
+}
+node web: Module "tarayıcı tuvali" {
+  path: "web/"
+  about: "WS SpaceHost + mountSpace; PC ve dokunmatik"
+  status: done
+}
+node ext: Module "/space eklentisi" {
+  path: "omp-ext/loren/"
+  about: "/space: oturum alanı; serve e bağlanır; DevDeck+ a space_open"
+  status: done
+}
+node subspace: Store "alt alan .space" {
+  path: "<üst>/<düğüm id>.space"
+  about: "Düğümün space alanı gösterir; herhangi bir .space olabilir"
+}
+node state: Store "sunucu durumu" {
+  path: "~/.local/state/loren/"
+  about: "server.json, agents.json; (v6) server.lock, chats/*.jsonl"
+  status: done
+}
+node lock: Module "ortak kilit" {
+  path: "src/lock.ts"
+  about: "NAME.space.lock; CLI, serve, daemon"
+  status: done
+}
+node desk: Module "desk (v6)" {
+  path: "src/desk.ts"
+  about: "Masa kartları: koy, işaretle, cevapla, çiz, status"
+  status: done
+}
+node m6_1 "MISSING: Masa kartlarının şekli, rengi ve boyutu" {
+  body: """
+Eksik: beş kartın shape/color değerleri ve CARD_SIZE boyutları yazmıyor; yalnız risk renginin level'e göre tuvalde değişeceği var.
+Yapılan: hepsi shape: note; renkler mevcut kartların diliyle: todo muted, ask accent, finding c6, decision c3, risk warning (tuval level'e göre boyar). Boyutlar mevcut kartlarla orantılı: …"""
+}
+node m6_2 "MISSING: about bağının rengi" {
+  body: """
+Eksik: yalnız "noktalı, ok yok" deniyor.
+Yapılan: renk verilmedi; bağ türlerinin varsayılan rengi."""
+}
+node m6_3 "MISSING: -2 son eki oturum kimliği olmayan yolda" {
+  body: """
+Eksik: "tam kimlikle -2 kalkar" deniyor; DevDeck+ daemon'da oturum kimliği henüz yokken (pane hedefi) adlandırma yazmıyor.
+Yapılan: kimlik varsa tam ad + kısa ad geri dönüşü (-2 yok); kimlik yoksa eski space_create (-2) korunur."""
+}
+node m6_4 "MISSING: Kısa ve tam adlı dosya yarışı" {
+  body: """
+Eksik: yeni dosya oluşturulurken eski kısa adlı dosya belirirse hangisinin kullanılacağı yazmıyor.
+Yapılan: kilit tam ad üzerinden alınır, kilitten sonra seçim yinelenir; kısa adlı dosya belirmişse o kullanılır (yazılmaz, adlandırılmaz). Testler için ensureSessionSpace'e isteğe bağlı sp…"""
+}
+node m6_5 "MISSING: Bağlı oturumun izin istekleri: düğmesiz kart" {
+  body: """
+Eksik: "önce omp API'si kontrol edilir; izin vermiyorsa düğmesiz haber kartı" deniyor; kartın olay biçimi ve agent_ui_answer'ın akıbeti tanımlı değil.
+Yapılan: omp API'si bekleyen araç onayını eklentiden cevaplamaya izin vermiyor (omp kaynağı packages/coding-agent/src/extensibility/extensions/wrapper.ts:420-441,478: olaylar yalnız yayınl…"""
+}
+node m6_6 "MISSING: Silinme kaydetme sırasında olursa" {
+  body: """
+Eksik: dosya tam kaydetme sırasında silinirse (flush → gone) ne olacağı yazmıyor.
+Yapılan: flush'ın gone yolu da aynı "bir üst seviye + toast" yoluna gider; bekleyen op'lar düşer, silinen dosyanın cihaz önbelleği temizlenir."""
+}
+node m6_7 "MISSING: desk put bayraklarının alanlara eşlenmesi" {
+  body: """
+Eksik: decision.chosen ve ask.prompt zorunlu ama --chosen/--prompt bayrağı yok; --body'nin hangi alana gittiği yazmıyor.
+Yapılan: decision'da --body (yoksa etiket) → chosen, --why → why; ask'te --body (yoksa etiket) → prompt, --options/--many → options/select; diğerlerinde --body gövde. Etiket her zaman kart…"""
+}
+node m6_8 "MISSING: Yanlış türde bayrak" {
+  body: """
+Eksik: --steps, --options, --why, --level, --source yanlış kart türünde verilirse ne olacağı; --many'nin --options isteyip istemediği.
+Yapılan: DeskError ile red; --many seçenek listesi ister (sessiz veri kaybı yerine açık hata)."""
+}
+node m6_9 "MISSING: Kart kimlikleri" {
+  body: """
+Eksik: kimlik kuralı yazmıyor (örneklerde t_migrate, a_auth, f_cache, d_db, r_lock).
+Yapılan: tür başına tek harf öneki (t, a, f, d, r) + etiketten makeId; çakışmada _2, _3."""
+}
+node m6_10 "MISSING: desk statusun \"neyin değiştiği\" ve çıktı biçimi" {
+  body: """
+Eksik: değişiklik geçmişi tutulmuyor; "neyin değiştiği"nin nasıl türetileceği ve listenin biçimi yazmıyor.
+Yapılan: kartın mevcut alanlarından özet (todo steps X/Y done + sıradaki adım; ask cevap/seçenek; finding kaynak/gövde; decision chosen/why; risk level/gövde), open/done ve unseen işaretle…"""
+}
+node m6_11 "MISSING: strike --undo" {
+  body: """
+Eksik: geri almada struck: false mı yazılır, alan mı silinir.
+Yapılan: struck: false yazılır."""
+}
+node m6_12 "MISSING: Alanın ajanı yokken masa mesajı" {
+  body: """
+Eksik: her harekette omp'ye mesaj gider deniyor; ajan hiç başlamamışken başlatılıp başlatılmayacağı yazmıyor.
+Yapılan: sohbetin ilk mesajıyla aynı akış: host.chat.ensureAgent (gerekirse omp başlar) → host.chat.send; ajan başlarken host kuyruğa alır."""
+}
+node m6_13 "MISSING: Taşımada \"next to <düğüm>\"" {
+  body: """
+Eksik: "yanında"nın nasıl belirleneceği (mesafe, kartların sayılması, yakında düğüm yoksa).
+Yapılan: 260 alan birimi içindeki en yakın, masa kartı olmayan düğüm; yoksa next to yazılmaz."""
+}
+node m6_14 "MISSING: Örneklerde olmayan masa hareketlerinin satırı" {
+  body: """
+Eksik: yalnız answer/step/strike/add/link/move örnekleri var; geri alma, bağ kaldırma, silme ve düzenleyici değişikliği yazmıyor.
+Yapılan: Desk: unticked ..., unstruck, unlinked, deleted, edited <tür> <id>; cevap tek satıra indirilip JSON tırnağıyla yazılır."""
+}
+node m6_15 "MISSING: Toplama penceresinin sınırı" {
+  body: """
+Eksik: alan değişirken veya tuval kapanırken 2 sn içinde bekleyen hareketlerin ne olacağı.
+Yapılan: başka dosyaya geçmeden ve kapanmadan önce kuyruk hemen gönderilir; başlık ilk hareketin alanından alınır, mesaj yanlış ajana gitmez."""
+}
+node m6_16 "MISSING: Biten kartın açılması" {
+  body: """
+Eksik: dokununca açılan biten kartın yeniden kapanıp kapanmayacağı, boyutunun yerleşime yazılıp yazılmayacağı; "küçültülmüş"ün ne kadar olduğu.
+Yapılan: biten kart %22 küçük ve soluk çizilir; dokunuş yalnız görünümü büyütür, .space.layout değişmez, oturum boyunca açık kalır, yeniden yüklemede yine küçük/soluk."""
+}
+node m6_17 "MISSING: Ask cevap editörü" {
+  body: """
+Eksik: "check kartınınkiyle aynı" deniyor; check editöründeki Sketch/Say it düğmelerinin ask'ta olup olmayacağı yazmıyor.
+Yapılan: aynı yazma kutusu (Cancel/Send) ve seçenek dokunuşu; Sketch/Say it yalnız check'te (sketch'in check notlama yolu var, ask'ta karşılığı yok)."""
+}
+node m6_18 "MISSING: Todo adımında işaretsiz satır ve sahip/tarih sırası" {
+  body: """
+Eksik: [ ]/[x] olmayan düz adımın nasıl okunacağı; @sahip/~tarihin başka sırada gelmesi.
+Yapılan: işaretsiz adım açık sayılır; @sahip ve ~YYYY-MM-DD yalnız satır sonundan okunur; yazarken kanonik sıra [x] metin @sahip ~tarih."""
+}
+node m6_19 "MISSING: Ask kartında select varsayılanı" {
+  body: """
+Eksik: select'in one olarak yazılıp yazılmayacağı.
+Yapılan: yalnız --many iken select: many yazılır; yoksa alan yok (tuval one varsayar, check kartı deseni)."""
+}
+node m6_20 "MISSING: Masa kartı düzenleyicisi" {
+  body: """
+Eksik: by/seen/struck düzenleyicide görünür mü; todo sahibi/tarihi nasıl düzenlenir.
+Yapılan: bu üç alan düzenleyiciden gizli (tuval yazar); steps tek metin alanında satır başına [ ] metin @sahip ~YYYY-MM-DD olarak düzenlenir ve kanonik yazılır."""
+}
+node m6_21 "MISSING: Sohbet dosyasının adı, izinleri ve fresh" {
+  body: """
+Eksik: <alan yolunun sha1[:16]> ham mı çözülmüş yol mu; dosya modu; "New conversation" (fresh) diskteki geçmişi ne yapar; cevapsız ui_request satırı dosyada kalır mı.
+Yapılan: çözülmüş mutlak yol hash'lenir; dizin 0700, dosya 0600 (state.ts geleneği); fresh dosyayı da boşaltır (bağlı oturumda fresh zaten yok sayılır); ui_request yazılır ama yüklemede ce…"""
+}
+node m6_22 "MISSING: Başlatma kilidinde deneme sayısı ve eklentinin beklemesi" {
+  body: """
+Eksik: "bekler (en çok 2 sn, sonra yeniden dener)" — kaç kez deneneceği ve hepsi dolunca ne olacağı; /space eklentisi kilidi alamazsa ne yapacağı.
+Yapılan: startServerOnce en çok 3 deneme (her biri 2 sn kilit beklemesi + /health yoklaması), sonra "another loren serve is still starting; try again in a moment". Eklenti kilidi alamazsa …"""
+}
+node m6_23 "MISSING: startServer kilitsiz kaldı" {
+  body: """
+Eksik: süreç içi/test kullanımının tek örnek kilidini kullanıp kullanmayacağı.
+Yapılan: tek örnek koruması startServerOnce'da (CLI ve /space kullanır); startServer testlerin ayrı durum klasörleriyle çok sunucu başlatabilmesi için ham bağlayıcı."""
+}
+node m6_24 "MISSING: Test arayüzünün kurulumu ve view()" {
+  body: """
+Eksik: <meta name="loren-test">'i kimin okuyacağı, panel kapanınca arayüzün kalkıp kalkmayacağı, view()'ün dönüşü, meta'nın nasıl ekleneceği.
+Yapılan: ortak tuval (SpacePanel) meta varsa window.__lorenTest'i kurar, panel kapanınca siler; view() kamera {x, y, k} döner; serveStatic loren-home deseniyle meta'yı yalnız test: true'da…"""
+}
+node m6_25 "MISSING: Kart parçalarının kaydı" {
+  body: """
+Eksik: step:<i> gibi parçaların nasıl üretileceği; check kartının "Send" düğmesinin anahtarı.
+Yapılan: SpaceView.registerPart(id, key, ...) kamu API'si; kart çizilirken parçalarını kaydeder (option:<i>, reply, send, step:<i>); cardPartRect anahtarla arar."""
+}
+node m6_26 "MISSING: Frame başlık şeridi testte türetiliyor" {
+  body: """
+Eksik: arayüzde frame başlığı sorgusu yok, senaryo 1 ona dokunuyor.
+Yapılan: düğüm rect'inin üstünden 30 * k yukarı (frame çizim sabiti)."""
+}
+node m6_27 "MISSING: Gerçek omp testleri: nasıl sürülür" {
+  body: """
+Eksik: L1–L4'ün tarayıcıyla mı sunucu protokolüyle mi sürüleceği; omp'nin onay istemesi; bun run e2e'nin canlı testi dışarıda tutması; omp yoksa ne olacağı.
+Yapılan: e2e/live.test.ts sunucuyu süreç içinde (harness) gerçek omp ile başlatır ve WebSocket istemcisiyle (chat_send, chat_event) konuşur — çekmece aynı olayları çizer; mesaj tuvalin biç…"""
+}
+node m6_28 "MISSING: Senkron kilit tutucularda tazeleme" {
+  body: """
+Eksik: "işlem sürdükçe her 1 sn'de at yeniler" deniyor; olay döngüsünü bloke eden senkron yazmalarda zamanlayıcının çalışamayacağı söylenmiyor.
+Yapılan: genel withFileLock (her kilit için 1 sn setInterval, süreler test için enjekte edilebilir); senkron gövdede zamanlayıcı tetiklenemez, bırakma yine "içerik hâlâ benim mi" denetimli…"""
+}
+node m6_29 "MISSING: Kilit kaybedilince gövdenin yazdıkları" {
+  body: """
+Eksik: "değilse işlemi busy ile bırakır" — gövdenin disk yan etkilerinin geri alınıp alınmayacağı yazmıyor.
+Yapılan: tazeleme içerik değişimini görünce durur, gövde bitince LockBusy; yapılan yazı geri alınmaz, başkasının kilidi silinmez."""
+}
+node missing_study_history "MISSING: Çalışma yanıtlarının gelişim aynasına aktarılması" {
+  body: """
+Eksik: Tahminin ve son yanıtın first/mine alanlarına ne zaman aktarılacağı, yanıtsız kartın geçide sayılması tanımsız.
+Yapılan: Tahmin bağları korunur; ilk tahmin first, notlanan son tahmin dışı yanıt mine olur; yanıtsız kart geçide sayılmaz. İlk yanıt kart sırasından türetilir."""
+}
+node missing_card_first_study "MISSING: Kurulumsuz çalışma başlangıcı" {
+  body: """
+Eksik: Boş alanda kartla başlangıç, klasör kaynakları ve tercih edilen soru ritmi belgede ayrıntılı değil.
+Yapılan: Form yerine study_start sorusu; niyetten normal/plan başlangıcı, gerçek root malzemesi veya boş alan; çoğunlukla seçimli, ara sıra kişisel ve merak uyandıran sorular."""
+}
+node missing_study_tree "MISSING: Çalışma ağacı ve dikkat işaretleri" {
+  body: """
+Eksik: Yeni istek derinlik/ağacı, sorudan dalları ve otomatik odak yerine nabız/kenar okunu istiyor; eski belge otomatik soru odağı tarif ediyor.
+Yapılan: Derinlik aşağı, eşler aynı bantta; branches_to ve --from QUESTION; animasyonlu büyüme, sabit kamera, azaltılmış harekete uygun nabız ve yön oku. Elle yerleştirmeler korunur; açık tidy ağacı düzenler."""
+}
+node missing_readable_choices "MISSING: Uzun seçeneklerin okunabilirliği" {
+  body: """
+Eksik: Uzun seçeneklerin sarılması ve küçük kartların büyüme kuralı belirtilmiyor.
+Yapılan: Normal yazı boyutuyla çok satır, tam yükseklikte dokunma alanı, gerçek içerik ölçümünden kaydedilen en az kart yüksekliği; kullanıcı taşıması bildirimi yok."""
+}
+
+omp -depends_on-> skill "okur"
+omp -calls-> cli
+cli -calls-> spacedoc
+cli -calls-> study "loren study"
+study -depends_on-> spacedoc
+cli -writes-> space_file "kilit + atomik"
+study -reads-> assets "sketch cevapları"
+user -calls-> devdeck_web "dokunma/çizim"
+devdeck_web -calls-> devdeck_daemon "WebSocket space_*"
+devdeck_web -depends_on-> spacedoc
+devdeck_daemon -writes-> space_file "kilit + rev"
+devdeck_daemon -writes-> layout_file
+devdeck_daemon -calls-> omp "space_agent sohbet"
+install -owns-> skill "symlink"
+install -owns-> cli "symlink"
+web -depends_on-> canvas
+canvas -depends_on-> spacedoc
+web -calls-> server "WebSocket"
+server -writes-> space_file "kilit + rev"
+server -calls-> omp "sohbet / rpc"
+ext -calls-> server "bağlan/başlat"
+ext -calls-> devdeck_daemon "space_open"
+user -calls-> web "tarayıcı"
+devdeck_web -depends_on-> canvas "package.json"
+space_file -owns-> subspace "space:"
+server -writes-> state
+cli -writes-> layout_file "autoPlace/tidy"
+study -reads-> plan_file
+cli -depends_on-> lock
+server -depends_on-> lock
+install -owns-> ext "symlink"
+cli -calls-> desk "loren desk"
+desk -depends_on-> spacedoc
+canvas -depends_on-> desk "masa kartları"
+m6_1 --> spacedoc
+m6_2 --> spacedoc
+m6_3 --> devdeck_daemon
+m6_4 --> ext
+m6_5 --> ext
+m6_6 --> canvas
+m6_7 --> desk
+m6_8 --> desk
+m6_9 --> desk
+m6_10 --> desk
+m6_11 --> desk
+m6_12 --> canvas
+m6_13 --> canvas
+m6_14 --> canvas
+m6_15 --> canvas
+m6_16 --> canvas
+m6_17 --> canvas
+m6_18 --> desk
+m6_19 --> desk
+m6_20 --> canvas
+m6_21 --> state
+m6_22 --> server
+m6_23 --> server
+m6_24 --> canvas
+m6_25 --> canvas
+m6_26 --> web
+m6_27 --> server
+m6_28 --> lock
+m6_29 --> lock
+missing_study_history --> study
+missing_card_first_study --> canvas
+missing_study_tree --> canvas
+missing_study_tree --> study
+missing_readable_choices --> canvas
+
+frame loren_ai_pc "loren_ai (PC)" { cli spacedoc study skill install canvas server web ext }
+frame dosyalar "Dosyalar" { space_file layout_file plan_file assets subspace state }
+frame devdeck "DevDeck+" { devdeck_web devdeck_daemon }
