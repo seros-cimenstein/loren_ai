@@ -15,6 +15,12 @@ Gaps /strictly-docs filled without the documents saying how. /documentize asks a
   - Alternatives: `muted`, `accent`.
 
 ## Akışlar
+- **Sohbet gerektirmeyen tam tuval modu** (2026-11-16)
+  - Missing: kullanıcı uygulamadan ayrılmadan yalnız tuval üstü düğmelerle çalışmak, büyük sohbet/seçim çubuklarını gizlemek ve kapı, soru, düzenleme ile gezinmeyi küçük bağlamsal denetimlerle yapmak istedi; `PROJECT.md` bu modu tarif etmiyor.
+  - Built: `Maximize space` başlık, sohbet, breadcrumb ve seçim çubuğunu gizler. Nesnenin yanında en çok üç eylem ve taşma menüsü; köşede alan eylemleri ve çıkış denetimi vardır. Yanıtlar ve serbest sorular geçici tuval editöründen gönderilir; istekler ajana sonuçları kartlara koymasını söyler. Alt alanlar ve üst alana dönüş bu modda çalışır; tercih cihazda saklanır, çıkış eski sohbet tercihini geri getirir. Ayar/düzenleme/onay diyalogları yalnız bilerek açıldığında görünür.
+  - Where: `src/canvas/canvas-only.ts`, `src/canvas/canvas-composer.ts`, `src/canvas/panel.ts`, `src/canvas/chat.ts`, `src/canvas/canvas.css`, `src/canvas/prefs.ts`, `e2e/loren.test.ts` (`10`, `11`).
+  - Alternatives: yalnız CSS ile sohbeti gizlemek ama eylemleri erişilemez bırakmak; tam genişlikte sabit başka bir araç çubuğu eklemek.
+
 - **Uzun seçeneklerin okunabilirliği** (2026-11-16)
   - Missing: `ask` ve `Check` kartlarında uzun seçeneklerin satırlara bölünmesi, dokunma yüksekliği ve eski küçük kart boyutlarının nasıl ele alınacağı belirtilmiyor.
   - Built: seçenekler normal yazı boyutuyla çok satıra sarılır; dosya adı gibi bölünmeyen sözcükler de gerektiğinde parçalanır. Her seçeneğin tamamı tek dokunma alanıdır; kart en az bütün içeriği gösterecek yüksekliğe büyür. Ölçülen yükseklik yerleşime kaydedilir, ajana kullanıcı taşıması diye bildirilmez.

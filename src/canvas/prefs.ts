@@ -1,5 +1,5 @@
 // Small preferences the canvas keeps on the device (through the host): the view of each space, whether the chat
-// drawer was open, and how tall it was.
+// drawer was open and how tall it was. (The canvas itself is always canvas-first; no mode preference.)
 export interface ViewT {
   x: number;
   y: number;

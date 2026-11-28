@@ -282,6 +282,11 @@ node missing_readable_choices "MISSING: Uzun seçeneklerin okunabilirliği" {
 Eksik: Uzun seçeneklerin sarılması ve küçük kartların büyüme kuralı belirtilmiyor.
 Yapılan: Normal yazı boyutuyla çok satır, tam yükseklikte dokunma alanı, gerçek içerik ölçümünden kaydedilen en az kart yüksekliği; kullanıcı taşıması bildirimi yok."""
 }
+node missing_canvas_only "MISSING: Sohbetsiz tam tuval modu" {
+  body: """
+Eksik: Yalnız tuval düğmeleriyle çalışma ve büyük çubukların gizlenmesi belgede tanımlı değil.
+Yapılan: Maximize space; küçük bağlamsal eylemler ve köşe menüsü; geçici tuval editörü; sohbet gerektirmeyen çalışma, düzenleme ve gezinme; cihazda tercih saklama ve sonuçları kartlara yönlendirme."""
+}
 
 omp -depends_on-> skill "okur"
 omp -calls-> cli
@@ -351,6 +356,7 @@ missing_card_first_study --> canvas
 missing_study_tree --> canvas
 missing_study_tree --> study
 missing_readable_choices --> canvas
+missing_canvas_only --> canvas
 
 frame loren_ai_pc "loren_ai (PC)" { cli spacedoc study skill install canvas server web ext }
 frame dosyalar "Dosyalar" { space_file layout_file plan_file assets subspace state }

@@ -37,9 +37,10 @@ export interface PanelApi {
   copyText(text: string): void;
   reload(full?: boolean): void;
   close(): void;
-  ask(text: string): void;
-  draft(text: string): void;
-  toggleChat(open: boolean, focus?: boolean): void;
+  /** A request; `sourceId` is the box it concerns (a study card passes its own id, so the answer lands under it). */
+  ask(text: string, sourceId?: string): void;
+  /** Puts `text` into the request editor for `sourceId` (or the selection) to finish. */
+  draft(text: string, sourceId?: string): void;
   isStudy(): boolean;
   subject(): NodeStmt | undefined;
   closeInline(): void;

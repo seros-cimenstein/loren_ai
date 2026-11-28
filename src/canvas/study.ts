@@ -358,6 +358,27 @@ export class StudyMode {
     }
   }
 
+  /** Shared by the normal sheet and the canvas-only editor. */
+  addWonder(question: string, at?: Pos): boolean {
+    const label = question.replace(/\s+/g, " ").trim();
+    if (!label || !this.p.view) return false;
+    const id = makeId(this.p.doc, `wonder ${label.split(" ").slice(0, 3).join(" ")}`);
+    const wall = this.p.model.frames.get("wonders");
+    const wallIds = wall?.members ?? [];
+    const near = wallIds.map((x) => this.p.layout.nodes[x]).find(Boolean);
+    const pos = at ?? (near ? { x: near.x, y: near.y + 120 } : this.p.view.center());
+    this.p.layout.nodes[id] = { x: pos.x, y: pos.y };
+    this.p.dirtyPos.add(id);
+    const ops: Op[] = [
+      { op: "addNode", id, kind: "Wonder", label, fields: {} },
+      wall ? { op: "setFrame", id: "wonders", members: [...wallIds, id] } : { op: "addFrame", id: "wonders", label: "Wonder wall", members: [id] },
+    ];
+    if (this.p.edit(ops, { t: "node", id })) return true;
+    delete this.p.layout.nodes[id];
+    this.p.dirtyPos.delete(id);
+    return false;
+  }
+
   /** A question of your own, on the wonder wall. */
   wonderSheet(at?: Pos) {
     const s = new Sheet("I wonder...", "Your own question; it lights up when you can answer it", "sp-sheet");
@@ -368,21 +389,7 @@ export class StudyMode {
       h("button.btn.primary.wide", {
         text: "Put it on the wall",
         onclick: () => {
-          const label = text.value.replace(/\s+/g, " ").trim();
-          if (!label) return;
-          const id = makeId(this.p.doc, `wonder ${label.split(" ").slice(0, 3).join(" ")}`);
-          const wall = this.p.model.frames.get("wonders");
-          const wallIds = wall?.members ?? [];
-          const near = wallIds.map((x) => this.p.layout.nodes[x]).find(Boolean);
-          const pos = at ?? (near ? { x: near.x, y: near.y + 120 } : this.p.view!.center());
-          this.p.layout.nodes[id] = { x: pos.x, y: pos.y };
-          this.p.dirtyPos.add(id);
-          const ops: Op[] = [
-            { op: "addNode", id, kind: "Wonder", label, fields: {} },
-            wall ? { op: "setFrame", id: "wonders", members: [...wallIds, id] } : { op: "addFrame", id: "wonders", label: "Wonder wall", members: [id] },
-          ];
-          if (this.p.edit(ops, { t: "node", id })) s.close();
-          else delete this.p.layout.nodes[id];
+          if (this.addWonder(text.value, at)) s.close();
         },
       }),
     );

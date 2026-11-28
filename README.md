@@ -40,14 +40,24 @@ again when dependencies changed); `./install.sh uninstall` removes the links (yo
 - `loren desk put|step|answer|strike|status ...`: the desk cards (below).
 - `loren new|show|apply|check|tidy|mermaid|study ...`: see `loren guide`.
 
-On the canvas, **Open inside** on a node opens its sub-space (its `space` field, made on first use next to the
-space at `<stem>/<node id>.space`); the breadcrumb at the top goes back. Each sub-space has its own omp.
+**Canvas-first interaction.** Add creates a blank box immediately, without a card-type menu or property form.
+Write or paste into its inline editor; save does not contact the agent. A title is optional: leave **agent picked**
+for the agent to name the box after reviewing its content, or supply a title to keep.
 
-**The desk.** omp leaves its work on the canvas as cards next to what they are about: `todo` (a plan whose steps
-you tick, with owner `@name` and due date `~YYYY-MM-DD`), `ask` (a question you answer on the card), `finding`,
-`decision` (what was chosen and why) and `risk` (low/medium/high). You can put the same cards from the add menu.
-Whatever you do with a card (answer, tick, strike out, link, move) is sent to the space's omp as a `Desk: ...`
-message; finished cards stay on the desk, drawn faint.
+Long-press a box, or use its visible **Ask** action, to write a contextual request directly beneath it. Sending
+keeps the prompt and a connected response box on the same canvas. Queued, working and failed requests stay local;
+failed requests offer retry. The agent writes its answer into the response box, rather than a hidden chat transcript.
+Follow-up questions use the same interaction. New responses do not pan or zoom the canvas.
+
+Study questions keep their tappable choices, written answers and feedback on the canvas. Selection actions remain
+compact; there is no persistent chat drawer or node-detail sheet in this flow. Existing node kinds and study
+evidence are preserved internally. An existing sub-space link can still be opened explicitly; asking about a box
+does not create or enter a sub-space.
+
+**The desk.** Existing `todo`, `ask`, `finding`, `decision` and `risk` cards still work, including tickable steps,
+answers and source links. `loren desk put` remains available to agents and CLI users; learners need not choose a
+card kind before adding material. Space actions retain navigation, drawing, study settings and advanced tools.
+
 
 ## Develop
 

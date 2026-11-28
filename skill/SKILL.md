@@ -27,7 +27,7 @@ About: node api "Auth API" [Service]; link api -calls-> db
 <request>
 ```
 
-`About` lists what the user selected (nodes, links, frames). Act on exactly those, using their ids, unless the request says otherwise. With no `About` line the request is about the whole space. Answer in chat; change the space only when the request asks for a change, or when the change clearly is the answer ("expand", "map", "add", "connect", "fix").
+`About` lists what the user selected (nodes, links, frames). Act on exactly those, using their ids, unless the request says otherwise. With no `About` line the request is about the whole space. **There is no chat window: the canvas is the whole surface.** Put explanations and results on concise cards linked to the source box, questions on ask/Check cards, and feedback on the existing check. Restaurant-style one-line chat replies are not seen; a chat-only answer is invisible to the learner. Update existing cards when appropriate instead of duplicating them, and never move the camera.
 
 ## Sub-spaces and the browser canvas
 
@@ -38,7 +38,7 @@ loren new auth/api.space --title "API" --root ~/projects/auth --pack software
 loren apply auth.space '{"op":"setNode","id":"api","fields":{"space":"auth/api.space"}}'
 ```
 
-The default place is `<parent stem>/<node id>.space` (`auth.space` + `api` → `auth/api.space`). On the canvas the node gets a badge and *Open inside* enters it; `loren check` warns `space: file not found` for a broken link, which never blocks the space. A sub-space is not a study `Door`. Each sub-space has its own omp: its chat drawer starts a separate session with the space's `root` as the working folder, and that session is remembered per file, so work on it with that space open.
+The default place is `<parent stem>/<node id>.space` (`auth.space` + `api` → `auth/api.space`). On the canvas the node gets a badge and *Open inside* enters it; `loren check` warns `space: file not found` for a broken link, which never blocks the space. A sub-space is not a study `Door`. Each sub-space has its own omp session with the space's `root` as the working folder; that session is remembered per file, so work on it with that space open.
 
 `loren serve` serves the same canvas in the PC browser; in omp, `/space` opens the session's space there (and on the phone when DevDeck+ runs), starting the server and making the space if needed. The canvas writes the same file you edit, live in both directions: rely on `loren apply` and `loren check` rather than hand-editing, and re-read the file before acting on an old message from it.
 

@@ -7,7 +7,7 @@
 // `startServer({test: true})`): `nodeRect`, `cardPartRect`, `linkMid` and `view` answer in page (CSS pixel)
 // coordinates. Scenarios never compute card sizes or turn layout positions into screen points themselves.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
@@ -137,11 +137,6 @@ function nodeIdByLabel(text: string, label: string): string {
   return node.id;
 }
 
-/** The page point on a frame's title strip above a node: frames pad 18 px and reserve a 24 px headline strip. */
-function frameTitlePoint(rect: Rect, cam: Camera): { x: number; y: number } {
-  return { x: rect.x + rect.w / 2, y: rect.y - 30 * cam.k };
-}
-
 // ---------------------------------------------------------------- page helpers
 
 async function waitReady(page: Page): Promise<void> {
@@ -261,7 +256,22 @@ async function hold(page: Page, p: { x: number; y: number }): Promise<void> {
 }
 
 function card(page: Page) {
-  return page.locator(".sp-card");
+  return page.locator(".co-context");
+}
+
+async function command(page: Page, name: string): Promise<void> {
+  const button = page.getByRole("button", { name, exact: true }).filter({ visible: true });
+  if (await button.count()) return void await button.first().click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+async function editBox(page: Page, id: string) {
+  await tapRect(page, await nodeRect(page, id));
+  await command(page, "Edit");
+  const editor = page.locator("form.sp-edit");
+  await editor.waitFor({ state: "visible" });
+  return editor;
 }
 
 async function sheet(page: Page) {
@@ -270,24 +280,18 @@ async function sheet(page: Page) {
   return s;
 }
 
-async function openAddMenu(page: Page): Promise<void> {
-  await page.locator('button[aria-label="Add"]').click();
-  await page.locator(".menu-item").first().waitFor({ state: "visible", timeout: 5000 });
-}
-
 async function openMoreMenu(page: Page): Promise<void> {
-  await page.locator('button[aria-label="More"]').click();
-  await page.locator(".menu-item").first().waitFor({ state: "visible", timeout: 5000 });
+  await page.getByRole("button", { name: "Space actions", exact: true }).click();
+  await page.getByRole("menuitem").first().waitFor({ state: "visible", timeout: 5000 });
 }
 
 async function setupNode(page: Page, label: string): Promise<void> {
-  await openAddMenu(page);
-  await page.locator(".menu-item").filter({ hasText: "Box (any kind)" }).click();
-  const s = await sheet(page);
-  await s.locator("input.field").first().fill(label);
-  await s.getByRole("button", { name: "Add", exact: true }).click();
-  // the sheet closes over an animation; a tap on the canvas must not land on it (nodeRect is current at once)
-  await s.waitFor({ state: "hidden", timeout: 5000 });
+  await page.getByRole("button", { name: "Add", exact: true }).filter({ visible: true }).click();
+  const editor = page.locator("form.sp-edit");
+  await editor.waitFor({ state: "visible" });
+  await editor.locator(".sp-edit-title").fill(label);
+  await editor.locator(".sp-edit-save").click();
+  await editor.waitFor({ state: "hidden" });
 }
 
 async function runCli(args: string[]): Promise<{ code: number; out: string; err: string }> {
@@ -299,138 +303,74 @@ async function runCli(args: string[]): Promise<{ code: number; out: string; err:
 // ---------------------------------------------------------------- 1. edit the space
 
 test(
-  "1: add, edit, link, frame and delete keep the .space file canonical",
+  "1: blank boxes save inline without invoking an agent and preserve typed material",
   async () => {
     const lab = await newLab();
     try {
-      const file = writeSpace(
-        lab.home,
-        "board.space",
-        `space "Board"\nuse software\n\nnode a: Service "Alpha"\nnode b: Service "Beta"\nnode c: Service "Gamma"\n`,
-      );
-      // c is clear of the a↔b gap (link clicks land at the world origin) and of the first frame's title strip
-      writeLayout(file, { a: { x: -180, y: 0 }, b: { x: 180, y: 0 }, c: { x: 420, y: 0 } });
+      const file = writeSpace(lab.home, "board.space", `space "Board"
+use software
+node a: Service "Alpha" { owner: "team"; lang: "go"; about: "Existing explanation" }
+node b: Service "Beta"
+`);
+      writeLayout(file, { a: { x: -180, y: 0 }, b: { x: 180, y: 0 } });
       await open(lab, file);
       const page = lab.page;
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+      expect(await page.locator(".sp-card").isVisible()).toBe(false);
 
-      // add a node from the + menu
-      await setupNode(page, "From menu");
-      let text = await canonical(file, '"From menu"');
-      expect(text).toBe(print(parse(text).doc));
+      await setupNode(page, "My idea");
+      let text = await canonical(file, '"My idea"');
+      const added = nodeIdByLabel(text, "My idea");
+      expect(await page.locator(".sheet:visible").count()).toBe(0);
+      expect(await page.locator(".menu:visible").count()).toBe(0);
+      expect(readText(join(lab.home, ".fake-omp-messages.jsonl"))).toBeNull();
+      // keep the new box clear of the a↔b link's midpoint, which later clicks must reach
+      const fresh = await nodeRect(page, added);
+      await dragPage(page, { x: fresh.x + fresh.w / 2, y: fresh.y + fresh.h / 2 }, { x: 0, y: -200 });
+      await clickFit(page);
 
-      // edit its label (the fresh node is selected: a tap opens its editor)
-      const added = nodeIdByLabel(text, "From menu");
-      await tapRect(page, await nodeRect(page, added));
-      let s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("Edit node");
-      await s.locator("input.field").first().fill("Renamed");
-      await s.getByRole("button", { name: "Save", exact: true }).click();
-      text = await canonical(file, '"Renamed"');
-      expect(text).not.toContain('"From menu"');
+      let editor = await editBox(page, added);
+      await editor.locator(".sp-edit-body").fill("A question I have not sent.");
+      await editor.locator(".sp-edit-save").click();
+      text = await canonical(file, 'body: "A question I have not sent."');
+      expect(readText(join(lab.home, ".fake-omp-messages.jsonl"))).toBeNull();
 
-      // link the two original nodes (Alpha -> Beta)
-      await tapEmpty(page);
-      await tapRect(page, await nodeRect(page, "a"));
-      await card(page).getByRole("button", { name: "Link", exact: true }).click();
-      await tapRect(page, await nodeRect(page, "b"));
-      s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("New link");
-      await s.getByRole("button", { name: "Link", exact: true }).click();
-      text = await canonical(file);
+      editor = await editBox(page, "a");
+      await editor.locator(".sp-edit-title").fill("Renamed Alpha");
+      await editor.locator(".sp-edit-body").fill("Updated explanation");
+      await editor.locator(".sp-edit-save").click();
+      text = await canonical(file, '"Renamed Alpha"', '"Updated explanation"');
       let model = resolveModel(parse(text).doc);
-      expect(model.edges.some((e) => e.from === "a" && e.to === "b")).toBe(true);
+      const typed = model.nodes.get("a")!;
+      expect(typed.kind).toBe("Service");
+      expect(typed.fields.find(([key]) => key === "owner")?.[1]).toBe("team");
+      expect(typed.fields.find(([key]) => key === "lang")?.[1]).toBe("go");
 
-      // the link runs between the two boxes: its middle is where the canvas draws it
-      const linkMiddle = await linkMid(page, "a", "b");
-      const edgeCard = () => card(page).locator(".ws-card-title").filter({ hasText: "Alpha → Beta" });
-      await tapEmpty(page);
-      await page.mouse.click(linkMiddle.x, linkMiddle.y);
-      await edgeCard().waitFor({ state: "visible", timeout: 5000 });
-
-      // edit the link's label
-      await card(page).getByRole("button", { name: "Edit", exact: true }).click();
-      s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("Edit link");
-      await s.locator("input.field").first().fill("owns");
-      await s.getByRole("button", { name: "Save", exact: true }).click();
-      text = await canonical(file, '"owns"');
-      model = resolveModel(parse(text).doc);
-      const edited = model.edges.find((e) => e.from === "a" && e.to === "b");
-      expect(edited?.label).toBe("owns");
-
-      // delete the link: the file loses the edge
-      await tapEmpty(page);
-      await page.mouse.click(linkMiddle.x, linkMiddle.y);
-      await edgeCard().waitFor({ state: "visible", timeout: 5000 });
-      await card(page).getByRole("button", { name: "Delete", exact: true }).click();
-      text = await canonical(file);
-      expect(resolveModel(parse(text).doc).edges).toHaveLength(0);
-      expect(text).not.toContain('"owns"');
-
-      // a second frame around Gamma from the More menu (its members default to the selection), then renamed and
-      // deleted through its title strip
-      await tapEmpty(page);
-      await tapRect(page, await nodeRect(page, "c"));
-      await card(page).locator(".ws-card-title").filter({ hasText: "Gamma" }).waitFor({ state: "visible", timeout: 5000 });
-      await openMoreMenu(page);
-      await page.locator(".menu-item").filter({ hasText: "New frame" }).click();
-      s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("New frame");
-      await s.locator("input.field").first().fill("Halo");
-      await s.getByRole("button", { name: "Create", exact: true }).click();
-      text = await canonical(file, '"Halo"');
-      model = resolveModel(parse(text).doc);
-      expect([...model.frames.values()].map((f) => f.label)).toEqual(["Halo"]);
-
-      // its title strip selects it; Edit renames it in place
-      const haloTitle = frameTitlePoint(await nodeRect(page, "c"), await view(page));
-      await tapEmpty(page);
-      await page.mouse.click(haloTitle.x, haloTitle.y);
-      await card(page).locator(".ws-card-title").filter({ hasText: "Halo" }).waitFor({ state: "visible", timeout: 5000 });
-      await card(page).getByRole("button", { name: "Edit", exact: true }).click();
-      s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("Edit frame");
-      await s.locator("input.field").first().fill("Outer");
-      await s.getByRole("button", { name: "Save", exact: true }).click();
-      text = await canonical(file, '"Outer"');
-      model = resolveModel(parse(text).doc);
-      expect([...model.frames.values()].map((f) => f.label)).toEqual(["Outer"]);
-
-      // Remove frame deletes it
-      await tapEmpty(page);
-      await page.mouse.click(haloTitle.x, haloTitle.y);
-      await card(page).locator(".ws-card-title").filter({ hasText: "Outer" }).waitFor({ state: "visible", timeout: 5000 });
-      await card(page).getByRole("button", { name: "Remove frame", exact: true }).click();
-      text = await canonical(file);
-      model = resolveModel(parse(text).doc);
-      expect(model.frames.size).toBe(0);
-      expect(text).not.toContain("Outer");
-
-      // a frame around both original nodes (tap Alpha, hold Beta until it joins the selection, Frame them)
       await tapEmpty(page);
       await tapRect(page, await nodeRect(page, "a"));
-      const betaRect = await nodeRect(page, "b");
-      await hold(page, { x: betaRect.x + betaRect.w / 2, y: betaRect.y + betaRect.h / 2 });
-      await card(page).locator(".ws-card-title").filter({ hasText: "2 selected" }).waitFor({ state: "visible", timeout: 5000 });
-      await page.mouse.up();
-      await card(page).getByRole("button", { name: "Frame them", exact: true }).click();
-      s = await sheet(page);
-      expect(await s.locator(".sheet-title").textContent()).toBe("New frame");
-      await s.locator("input.field").first().fill("Identity");
-      await s.getByRole("button", { name: "Create", exact: true }).click();
-      text = await canonical(file, "frame");
-      model = resolveModel(parse(text).doc);
-      expect([...model.frames.values()].map((f) => f.label)).toEqual(["Identity"]);
-      expect([...model.frames.values()][0].members.sort()).toEqual(["a", "b"]);
-
-      // delete the renamed node (no links: no confirmation)
+      await command(page, "Link");
+      await tapRect(page, await nodeRect(page, "b"));
+      const link = await sheet(page);
+      await link.getByRole("button", { name: "Link", exact: true }).click();
+      await until("the new link", () => {
+        const m = resolveModel(parse(readFileSync(file, "utf8")).doc);
+        return m.edges.some((e) => e.from === "a" && e.to === "b");
+      });
+      const midpoint = await linkMid(page, "a", "b");
       await tapEmpty(page);
-      const renamed = nodeIdByLabel(text, "Renamed");
-      await tapRect(page, await nodeRect(page, renamed));
-      await card(page).getByRole("button", { name: "Delete", exact: true }).click();
-      text = await canonical(file);
-      expect(resolveModel(parse(text).doc).nodes.has(renamed)).toBe(false);
-      expect(text).not.toContain('"Renamed"');
+      await page.mouse.click(midpoint.x, midpoint.y);
+      await settle(page);
+      expect(await card(page).locator(".co-context-title").textContent()).toContain("→");
+      await command(page, "Delete");
+      await until("the deleted link", () => resolveModel(parse(readFileSync(file, "utf8")).doc).edges.length === 0);
+
+      await tapEmpty(page);
+      await tapRect(page, await nodeRect(page, added));
+      await command(page, "Delete");
+      await until("the deleted box", () => !resolveModel(parse(readFileSync(file, "utf8")).doc).nodes.has(added));
+      model = resolveModel(parse(await canonical(file)).doc);
+      expect(model.nodes.get("a")?.kind).toBe("Service");
+      expect(model.nodes.has("b")).toBe(true);
     } finally {
       await lab.close();
     }
@@ -462,7 +402,7 @@ test(
 
       // select the card and drag its bottom-right handle by 70 x 50 pixels
       await tapRect(page, await nodeRect(page, "b"));
-      await card(page).locator(".ws-card-title").filter({ hasText: "Card" }).waitFor({ state: "visible", timeout: 5000 });
+      await settle(page);
       const before = readLayout(file)!.nodes.b as NodeBox;
       const selected = await nodeRect(page, "b");
       await dragPage(page, { x: selected.x + selected.w, y: selected.y + selected.h }, { x: 70, y: 50 });
@@ -512,7 +452,7 @@ test(
       const id = nodeIdByLabel(text, "From CLI");
       await clickFit(page);
       await tapRect(page, await nodeRect(page, id));
-      await card(page).locator(".ws-card-title").filter({ hasText: "From CLI" }).waitFor({ state: "visible", timeout: 5000 });
+      await until("the selected CLI node", async () => (await card(page).locator(".co-context-title").textContent()) === "From CLI");
     } finally {
       await lab.close();
     }
@@ -533,10 +473,8 @@ test(
       await open(lab, file);
       const page = lab.page;
 
-      await tapRect(page, await nodeRect(page, "a"));
-      await card(page).getByRole("button", { name: "Edit", exact: true }).click();
-      const s = await sheet(page);
-      await s.locator("input.field").first().fill("Canvas name");
+      const s = await editBox(page, "a");
+      await s.locator(".sp-edit-title").fill("Canvas name");
 
       // start the CLI while the canvas is about to write its own edit
       const cli = runCli(["apply", file, JSON.stringify({ op: "addNode", kind: "note", label: "CLI node" })]);
@@ -565,10 +503,8 @@ test(
       await open(stale, file);
       const page = stale.page;
 
-      await tapRect(page, await nodeRect(page, "a"));
-      await card(page).getByRole("button", { name: "Edit", exact: true }).click();
-      const s = await sheet(page);
-      await s.locator("input.field").first().fill("Replayed name");
+      const s = await editBox(page, "a");
+      await s.locator(".sp-edit-title").fill("Replayed name");
 
       const cli = await runCli(["apply", file, JSON.stringify({ op: "addNode", kind: "note", label: "Late CLI" })]);
       expect(cli.code).toBe(0);
@@ -593,60 +529,31 @@ test(
 // ---------------------------------------------------------------- 5. sub-spaces
 
 test(
-  "5: Open inside creates the sub-space, links it, and the breadcrumbs walk back",
+  "5: existing sub-space links open explicitly and deletion returns to the parent",
   async () => {
     const lab = await newLab();
     try {
-      const file = writeSpace(
-        lab.home,
-        "auth.space",
-        `space "Auth system"\nroot "~/proj"\nuse software\n\nnode a: Service "Auth API"\n`,
-      );
-      mkdirSync(join(lab.home, "proj"), { recursive: true });
+      const file = writeSpace(lab.home, "auth.space", `space "Auth system"
+use software
+node a: Service "Auth API" { space: "child.space" }
+`);
+      const sub = writeSpace(lab.home, "child.space", `space "Auth API"\nuse software\n`);
       writeLayout(file, { a: { x: 0, y: 0 } });
       await open(lab, file);
       const page = lab.page;
-
       await tapRect(page, await nodeRect(page, "a"));
-      await card(page).getByRole("button", { name: "Open inside", exact: true }).click();
-
-      const sub = join(lab.home, "auth", "a.space");
-      await until("the sub-space file", () => (existsSync(sub) ? sub : null));
-      const created = await canonical(sub);
-      expect(created).toContain('space "Auth API"');
-      expect(created).toContain('root "~/proj"');
-      expect(created).toContain("use software");
-      const parent = await canonical(file, 'space: "auth/a.space"');
-      const model = resolveModel(parse(parent).doc);
-      expect(model.nodes.get("a")?.fields.find(([k]) => k === "space")?.[1]).toBe("auth/a.space");
-
-      await until("both breadcrumbs", async () => {
-        const crumbs = await page.locator(".sp-crumb").allTextContents();
-        return crumbs.length === 2 && crumbs[0].includes("Auth system") && crumbs[1].includes("Auth API") ? crumbs : null;
-      });
-      expect(await page.locator(".p-title").textContent()).toContain("Auth API");
-
-      await page.locator(".sp-crumb").first().click();
-      await until("the parent space again", async () => {
-        const title = await page.locator(".p-title").textContent();
-        const hidden = await page.locator(".sp-crumbs").isHidden();
-        return title?.includes("Auth system") && hidden ? title : null;
-      });
-
-      // inside it again, then the file is deleted on the PC: the canvas goes back to the parent and says so
+      await command(page, "Open inside");
+      await until("the linked sub-space", async () => (await page.locator(".p-title").textContent()) === "Auth API");
+      await openMoreMenu(page);
+      await page.getByRole("menuitem", { name: "Back to Auth system", exact: true }).click();
+      await until("the parent", async () => (await page.locator(".p-title").textContent()) === "Auth system");
       await tapRect(page, await nodeRect(page, "a"));
-      await card(page).getByRole("button", { name: "Open inside", exact: true }).click();
-      await until("the sub-space again", async () => {
-        const title = await page.locator(".p-title").textContent();
-        return title?.includes("Auth API") ? title : null;
-      });
+      await command(page, "Open inside");
+      await until("the sub-space again", async () => (await page.locator(".p-title").textContent()) === "Auth API");
       rmSync(sub);
-      await until("the deleted sub-space's parent", async () => {
-        const title = await page.locator(".p-title").textContent();
-        const hidden = await page.locator(".sp-crumbs").isHidden();
-        return title?.includes("Auth system") && hidden ? title : null;
-      });
+      await until("the deleted sub-space's parent", async () => (await page.locator(".p-title").textContent()) === "Auth system");
       expect(await page.locator(".toast").textContent()).toContain("This space was deleted");
+      expect(resolveModel(parse(await canonical(file)).doc).nodes.get("a")?.kind).toBe("Service");
     } finally {
       await lab.close();
     }
@@ -657,7 +564,7 @@ test(
 // ---------------------------------------------------------------- 6. touch
 
 test(
-  "6: touch pans, pinches and long-presses to the add menu",
+  "6: touch pans, pinches and long-presses to a blank box",
   async () => {
     const lab = await newLab({ touch: true, viewport: { width: 390, height: 844 } });
     try {
@@ -700,15 +607,16 @@ test(
       });
       expect(zoomed.k).toBeGreaterThan(beforePinch.k);
 
-      // a long press on empty canvas opens the add menu: press, await the menu, then release
+      // An empty-space long press creates a blank box without a menu or creation sheet.
       await clickFit(page);
       const nowBox = await canvasBox(page);
       const spot = { x: nowBox.x + 25, y: nowBox.y + nowBox.height * 0.6 };
       await touch(cdp, "touchStart", [{ x: spot.x, y: spot.y, id: 3 }]);
-      await page.locator(".menu").waitFor({ state: "visible", timeout: 5000 });
+      await page.locator("form.sp-edit").waitFor({ state: "visible", timeout: 5000 });
       await touch(cdp, "touchEnd", []);
-      expect(await page.locator(".menu-item").filter({ hasText: "Box (any kind)" }).count()).toBe(1);
-      await page.locator(".menu-scrim").click({ position: { x: 5, y: 5 } });
+      await canonical(file, '"agent picked"');
+      expect(await page.locator(".menu:visible, .sheet:visible").count()).toBe(0);
+      await page.locator(".sp-edit-cancel").click();
     } finally {
       await lab.close();
     }
@@ -763,7 +671,7 @@ test(
 );
 
 test(
-  "7b: the answer sheet submits multiple selections without losing earlier picks",
+  "7b: canvas choices submit multiple selections without losing earlier picks",
   async () => {
     const lab = await newLab();
     try {
@@ -780,19 +688,9 @@ choices -checks-> vectors
         choices: { x: 260, y: 0, w: 320, h: 300 },
       });
       await open(lab, file);
-      const r = await nodeRect(lab.page, "choices");
-      // Question taps open the inline editor; long-press selects the card's full actions.
-      await hold(lab.page, { x: r.x + r.w / 2, y: r.y + 12 });
-      const answerButton = card(lab.page).getByRole("button", { name: "Answer", exact: true });
-      await answerButton.waitFor({ state: "visible" });
-      await lab.page.mouse.up();
-      await answerButton.click();
-      const answer = await sheet(lab.page);
-      await answer.getByRole("button", { name: "(1, 0)", exact: true }).click();
-      await answer.getByRole("button", { name: "(2, 1)", exact: true }).click();
-      await answer.getByRole("button", { name: "(-1, 0)", exact: true }).click();
-      await answer.getByRole("button", { name: "(-1, 0)", exact: true }).click();
-      await answer.getByRole("button", { name: "Send", exact: true }).click();
+      const page = lab.page;
+      for (const index of [0, 1, 2, 2]) await tapRect(page, await partRect(page, "choices", `option:${index}`));
+      await tapRect(page, await partRect(page, "choices", "send"));
       await canonical(file, 'reply: "(1, 0) | (2, 1)"');
       const reply = resolveModel(parse(readFileSync(file, "utf8")).doc).nodes.get("choices")?.fields.find(([k]) => k === "reply")?.[1];
       expect(reply).toBe("(1, 0) | (2, 1)");
@@ -836,8 +734,8 @@ test(
           text = await canonical(file, 'reply: "Learn from this folder"', "answered: true");
         } else {
           await tapRect(lab.page, await partRect(lab.page, startup.id, "reply"));
-          await lab.page.locator(".sp-inline-ta").fill("I want to understand vectors");
-          await lab.page.locator(".sp-inline").getByRole("button", { name: "Send", exact: true }).click();
+          await lab.page.locator(".sp-composer-ta").fill("I want to understand vectors");
+          await lab.page.locator(".sp-composer-send").click();
           text = await canonical(file, 'reply: "I want to understand vectors"', "answered: true");
         }
         const answered = resolveModel(parse(text).doc).nodes.get(startup.id)!;
@@ -947,49 +845,52 @@ node choices: ${kind} "Choose a starting puzzle" {
   90_000,
 );
 
-// ---------------------------------------------------------------- 8. chat
+// ---------------------------------------------------------------- 8. source-local requests
 
 test(
-  "8: the drawer reaches the fake omp and answers an approval card",
+  "8: requests persist below their source and external answers update the same reply",
   async () => {
     const lab = await newLab();
     try {
-      const file = writeSpace(lab.home, "chat.space", `space "Chat"\n\nnode a: Service "Alpha"\n`);
-      writeLayout(file, { a: { x: 0, y: 0 } });
+      const file = writeSpace(lab.home, "requests.space", `space "Requests"\nnode a: note "Keep my title" { body: "A fair red coin and fair blue coin." }\n`);
+      writeLayout(file, { a: { x: 0, y: -180, w: 280, h: 180 } });
       await open(lab, file);
       const page = lab.page;
+      await tapRect(page, await nodeRect(page, "a"));
+      await command(page, "Ask omp");
+      await page.locator(".sp-composer-ta").fill("Compare exactly one head with two heads.");
+      const before = await view(page);
+      await page.locator(".sp-composer-send").click();
+      let replyId = "";
+      await until("the saved response box", () => {
+        const m = resolveModel(parse(readFileSync(file, "utf8")).doc);
+        replyId = [...m.nodes.values()].find((n) => n.kind === "CanvasReply")?.id ?? "";
+        return replyId;
+      });
+      const log = join(lab.home, ".fake-omp-messages.jsonl");
+      await until("the explicit request reaches the agent", () => readText(log)?.includes("Compare exactly one head with two heads."));
+      const m = resolveModel(parse(await canonical(file)).doc);
+      const reply = m.nodes.get(replyId)!;
+      const promptId = m.edges.find((edge) => edge.to === replyId)?.from;
+      expect(promptId).toBeTruthy();
+      expect(m.edges.some((edge) => edge.from === "a" && edge.to === promptId)).toBe(true);
+      const layout = readLayout(file)!;
+      expect(layout.nodes[promptId!].y).toBeGreaterThan(layout.nodes.a.y);
+      expect(layout.nodes[replyId].y).toBeGreaterThan(layout.nodes[promptId!].y);
+      expect(reply.fields.find(([key]) => key === "status")?.[1]).not.toEqual({ sym: "done" });
+      expect(await view(page)).toEqual(before);
 
-      await page.locator(".sp-chat-bar").click();
-      await page.locator(".sp-chat.open").waitFor({ state: "visible", timeout: 5000 });
-      await page.locator(".ch-composer textarea").waitFor({ state: "visible", timeout: 20_000 });
-      await until("the agent to be ready", async () => {
-        const text = await page.locator(".ch-state").textContent();
-        return text?.includes("ready") ? text : null;
-      }, 20_000);
-
-      await page.locator(".ch-composer textarea").fill("hello there");
-      await page.locator(".ch-composer .ch-send").click();
-      await until("the echoed answer", async () => {
-        const blocks = await page.locator(".ch-msg.ch-assistant").allTextContents();
-        return blocks.some((t) => t.includes("echo:") && t.includes("hello there")) ? blocks : null;
-      }, 20_000);
-      expect(await page.locator(".ch-msg.ch-user").first().textContent()).toContain("hello there");
-
-      await page.locator(".ch-composer textarea").fill("please approve this");
-      await page.locator(".ch-composer .ch-send").click();
-      const ask = page.locator(".ch-ask").last();
-      await ask.waitFor({ state: "visible", timeout: 15_000 });
-      expect(await ask.locator(".ch-ask-title").textContent()).toContain("Approve?");
-      expect(await ask.textContent()).toContain("Run this?");
-      await ask.getByRole("button", { name: "Yes", exact: true }).click();
-      await until("the approval card to go", async () => {
-        const cards = await page.locator(".ch-ask").count();
-        return cards === 0 ? true : null;
-      }, 15_000);
-      await until("the approved answer", async () => {
-        const blocks = await page.locator(".ch-msg.ch-assistant").allTextContents();
-        return blocks.some((t) => t.includes("approved:") && t.includes("please approve this")) ? blocks : null;
-      }, 20_000);
+      // Exercise the same external writer used by the real agent; the fake transport does not produce answers.
+      const result = await runCli(["apply", file, JSON.stringify({
+        op: "setNode", id: replyId, label: "Count pairs",
+        fields: { body: "HT and TH are distinct outcomes; each is as likely as HH.", status: { sym: "done" }, error: null },
+      })]);
+      expect(result.code).toBe(0);
+      await clickFit(page);
+      await tapRect(page, await nodeRect(page, replyId));
+      await until("the response update reaches the canvas", async () => (await card(page).locator(".co-context-title").textContent()) === "Count pairs");
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+      expect(resolveModel(parse(await canonical(file)).doc).nodes.get("a")?.label).toBe("Keep my title");
     } finally {
       await lab.close();
     }
@@ -1051,6 +952,103 @@ test(
       });
       // the todo still has an open step, so it keeps its size
       expect((await nodeRect(page, todoId)).w).toBeCloseTo(todoRect.w, 0);
+    } finally {
+      await lab.close();
+    }
+  },
+  90_000,
+);
+
+// ---------------------------------------------------------------- 10. canvas-only workflows
+
+function canvasCommand(page: Page, name: string | RegExp) {
+  return page.getByRole("button", { name, exact: typeof name === "string" })
+    .or(page.getByRole("menuitem", { name, exact: typeof name === "string" }));
+}
+
+test(
+  "10: study doors, written answers and next-step requests stay on the canvas by default",
+  async () => {
+    const lab = await newLab({ touch: true, viewport: { width: 390, height: 844 } });
+    try {
+      const file = writeSpace(lab.home, "immersive-study.space", `space "Study"
+use study
+node subject: Subject "Study" { strictness: normal; mode: plan }
+node vectors: Concept "Vectors" { progress: known }
+node door_next: Door "?" { teaser: "What changes next?"; leads: "next" }
+node check_one: Check "Your reasoning" { ask: "What would you try?"; type: explain; status: open }
+vectors -opens-> door_next
+check_one -checks-> vectors
+`);
+      writeLayout(file, {
+        subject: { x: -240, y: -160 }, vectors: { x: 0, y: 0 },
+        door_next: { x: 0, y: 200 }, check_one: { x: 360, y: 0, w: 250, h: 200 },
+      });
+      await open(lab, file);
+      const page = lab.page;
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+
+      await tapRect(page, await nodeRect(page, "door_next"));
+      expect(await canvasCommand(page, "Open this door").locator(".co-label").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await canvasCommand(page, "Open this door").click();
+      const log = join(lab.home, ".fake-omp-messages.jsonl");
+      await until("the door request to reach omp without opening chat", () => {
+        const text = readText(log);
+        return text?.includes("Open door door_next") ? text : null;
+      }, 20_000);
+      expect(await page.locator(".sp-card").isVisible()).toBe(false);
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+      expect(await page.locator(".ch-composer").count()).toBe(0);
+
+      await canvasCommand(page, "Space actions").click();
+      await canvasCommand(page, "Fit all").click();
+      await tapRect(page, await nodeRect(page, "check_one"));
+      await tapRect(page, await partRect(page, "check_one", "reply"));
+      const input = page.locator("textarea:visible");
+      await input.fill("I would compare a counterexample.");
+      await canvasCommand(page, "Send").click();
+      await canonical(file, 'reply: "I would compare a counterexample."');
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+
+      await canvasCommand(page, "Space actions").click();
+      await canvasCommand(page, "What's next?").click();
+      await until("the next-step action to reach omp", () => {
+        const text = readText(log);
+        return text?.includes("What's next?") ? text : null;
+      }, 20_000);
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+    } finally {
+      await lab.close();
+    }
+  },
+  90_000,
+);
+
+test(
+  "11: long-press asks inline, cancellation sends nothing and reload stays canvas-first",
+  async () => {
+    const lab = await newLab();
+    try {
+      const file = writeSpace(lab.home, "inline.space", `space "Inline"\nuse software\nnode alpha: Service "Alpha"\n`);
+      writeLayout(file, { alpha: { x: 0, y: -120 } });
+      await open(lab, file);
+      const page = lab.page;
+      const rect = await nodeRect(page, "alpha");
+      await hold(page, { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+      const editor = page.locator("form.sp-composer");
+      await editor.waitFor({ state: "visible" });
+      await page.mouse.up();
+      await editor.locator(".sp-composer-ta").fill("An unsent question.");
+      expect(await page.locator(".sp-card:visible, .sp-chat:visible, .sheet:visible").count()).toBe(0);
+      await editor.locator(".sp-composer-ta").press("Escape");
+      expect(await editor.count()).toBe(0);
+      expect(readText(join(lab.home, ".fake-omp-messages.jsonl"))).toBeNull();
+      expect(resolveModel(parse(await canonical(file)).doc).nodes.size).toBe(1);
+      await page.reload();
+      await waitReady(page);
+      expect(await page.locator(".sp-chat").isVisible()).toBe(false);
+      expect(await page.getByRole("button", { name: "Add", exact: true }).filter({ visible: true }).count()).toBe(1);
+      expect(await page.getByRole("button", { name: "Exit canvas-only mode", exact: true }).count()).toBe(0);
     } finally {
       await lab.close();
     }
